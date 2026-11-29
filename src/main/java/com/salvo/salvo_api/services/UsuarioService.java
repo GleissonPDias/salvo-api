@@ -274,6 +274,9 @@ public class UsuarioService {
 
     private List<ModuloPermissao> substituirPermissoes(Usuario usuario, List<ModuloPermissao> permissoes) {
         usuarioPermissaoRepository.deleteByUsuarioId(usuario.getId());
+        // Garante que a remoção seja efetivada antes dos novos inserts,
+        // evitando violação da constraint única (usuario_id, modulo).
+        usuarioPermissaoRepository.flush();
 
         if (usuario.getPerfil() == PerfilUsuario.ADMIN) {
             return List.of(ModuloPermissao.values());
