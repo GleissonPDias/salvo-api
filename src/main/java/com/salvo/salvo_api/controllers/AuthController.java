@@ -44,9 +44,9 @@ public class AuthController {
     }
 
     @PostMapping("/registrar")
-    @Operation(summary = "Cria uma nova oficina e seu usuário administrador")
+    @Operation(summary = "Registra uma nova oficina e seu usuário administrador no Supabase e no banco")
     public LoginResponseDTO registrar(@RequestBody @Valid RegistrarOficinaDTO request) {
-        return registroService.registrar(request);
+        return authService.registrar(request);
     }
 
     @GetMapping("/me")
