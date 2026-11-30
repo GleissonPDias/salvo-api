@@ -26,8 +26,11 @@ public class VeiculoService {
     private final OficinaContexto oficinaContexto;
 
     @Transactional(readOnly = true)
-    public Page<VeiculoDTO> listar(Pageable pageable) {
+    public Page<VeiculoDTO> listar(Pageable pageable, boolean incluirInativos) {
         Long oficinaId = oficinaContexto.getOficinaId();
+        if (incluirInativos) {
+            return veiculoRepository.findAllByOficina(oficinaId, pageable).map(VeiculoDTO::from);
+        }
         return veiculoRepository.findByOficina(oficinaId, pageable).map(VeiculoDTO::from);
     }
 
@@ -56,6 +59,8 @@ public class VeiculoService {
 
         Veiculo veiculo = new Veiculo();
         veiculo.setCliente(cliente);
+        veiculo.setOficina(cliente.getOficina());
+        veiculo.setNumero(veiculoRepository.maxNumero(oficinaId) + 1);
         veiculo.setPlaca(dto.placa().toUpperCase().replace("-", "").replace(" ", ""));
         veiculo.setChassi(dto.chassi());
         veiculo.setMarca(dto.marca());
@@ -68,16 +73,23 @@ public class VeiculoService {
         veiculo.setMotorizacao(dto.motorizacao());
         veiculo.setTransmissao(dto.transmissao());
         veiculo.setKmAtual(dto.kmAtual() != null ? dto.kmAtual() : 0);
+        veiculo.setFotoUrl(dto.fotoUrl());
+        veiculo.setCategoria(dto.categoria());
+        veiculo.setRascunho(Boolean.TRUE.equals(dto.rascunho()));
 
-        return VeiculoDTO.from(veiculoRepository.save(veiculo));
+        Veiculo salvo = veiculoRepository.save(veiculo);
+        return VeiculoDTO.from(salvo);
     }
 
     @Transactional
     public VeiculoDTO atualizar(Long id, AtualizarVeiculoDTO dto) {
         Long oficinaId = oficinaContexto.getOficinaId();
-        Veiculo veiculo = veiculoRepository.findByIdAndOficina(id, oficinaId)
+        Veiculo veiculo = veiculoRepository.findByIdAndOficinaIncluindoInativos(id, oficinaId)
             .orElseThrow(() -> new RecursoNaoEncontradoException("Veículo não encontrado: " + id));
 
+        if (dto.placa() != null) veiculo.setPlaca(dto.placa());
+        if (dto.marca() != null) veiculo.setMarca(dto.marca());
+        if (dto.modelo() != null) veiculo.setModelo(dto.modelo());
         if (dto.cor() != null) veiculo.setCor(dto.cor());
         if (dto.combustivel() != null) veiculo.setCombustivel(dto.combustivel());
         if (dto.motorizacao() != null) veiculo.setMotorizacao(dto.motorizacao());
@@ -85,6 +97,12 @@ public class VeiculoService {
         if (dto.kmAtual() != null) veiculo.setKmAtual(dto.kmAtual());
         if (dto.versao() != null) veiculo.setVersao(dto.versao());
         if (dto.fotoUrl() != null) veiculo.setFotoUrl(dto.fotoUrl());
+        if (dto.categoria() != null) veiculo.setCategoria(dto.categoria());
+        if (dto.chassi() != null) veiculo.setChassi(dto.chassi());
+        if (dto.anoFabricacao() != null) veiculo.setAnoFabricacao(dto.anoFabricacao());
+        if (dto.anoModelo() != null) veiculo.setAnoModelo(dto.anoModelo());
+        if (dto.rascunho() != null) veiculo.setRascunho(dto.rascunho());
+        if (dto.ativo() != null) veiculo.setAtivo(dto.ativo());
 
         return VeiculoDTO.from(veiculoRepository.save(veiculo));
     }

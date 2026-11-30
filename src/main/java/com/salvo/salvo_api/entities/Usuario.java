@@ -1,5 +1,6 @@
 package com.salvo.salvo_api.entities;
 
+import com.salvo.salvo_api.domain.usuario.PerfilUsuario;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -32,6 +33,37 @@ public class Usuario {
     @Column(nullable = false)
     private String cargo;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private PerfilUsuario perfil = PerfilUsuario.FUNCIONARIO;
+
+    @Column(name = "executa_os", nullable = false)
+    private Boolean executaOs = true;
+
+    @Column(name = "deve_trocar_senha", nullable = false)
+    private Boolean deveTrocarSenha = false;
+
+    // Dono da oficina: único usuário que faz login direto no app.
+    // Os demais entram pela troca de usuário, a partir da sessão do dono.
+    @Column(nullable = false)
+    private Boolean dono = false;
+
+    private String telefone;
+
+    private String especialidades;
+
+    @Column(nullable = false)
+    private Boolean lider = false;
+
+    @Column(name = "comissao_percentual", nullable = false)
+    private java.math.BigDecimal comissaoPercentual = java.math.BigDecimal.ZERO;
+
+    @Column(name = "cor_agenda", length = 7)
+    private String corAgenda;
+
+    @Column(name = "foto_url", columnDefinition = "text")
+    private String fotoUrl;
+
     @Column(nullable = false)
     private Boolean ativo = true;
 
@@ -44,6 +76,11 @@ public class Usuario {
     @PrePersist
     private void prePersist() {
         criadoEm = OffsetDateTime.now();
+        atualizadoEm = OffsetDateTime.now();
+    }
+
+    @PreUpdate
+    private void preUpdate() {
         atualizadoEm = OffsetDateTime.now();
     }
 }
