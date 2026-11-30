@@ -4,15 +4,17 @@
 
 Entregas implementadas e publicadas:
 
-- Permissões por módulo, dono da oficina e auditoria (V6).
-- Troca de usuário, senha temporária e perfil VENDEDOR (V3).
-- API de orçamentos persistidos (V7, V8, V9 consolidados na V1) e conversão em OS.
-- Auditoria enriquecida com id e nome do registro afetado.
+- Permissões por módulo, dono da oficina e auditoria (consolidados na V1).
+- Troca de usuário, senha temporária e perfil `VENDEDOR` (`V3__perfil_vendedor.sql`).
+- Numeração sequencial por oficina (`numero`) em `clientes` e `veiculos` (`V4__numero_por_oficina_clientes_veiculos.sql`), exposta em `ClienteDTO` (com `ordensConcluidas`) e `VeiculoDTO`.
+- Vistoria de entrada com `checklist` JSONB (`V5__os_vistoria_checklist.sql`).
+- API de orçamentos persistidos e conversão em OS (`POST /orcamentos/{id}/converter`).
+- Auditoria enriquecida com id e nome do registro afetado (`AuditoriaInterceptor` + `AuditoriaResponseCacheFilter`).
 - Fornecedores com exclusão lógica e listagem de ativos por padrão.
-- Consolidação das migrações em V1 baseline + V2 (seed de status de OS) + V3 (perfil VENDEDOR).
+- Consolidação das migrações em `V1__baseline.sql` + `V2__seed_status_ordens_servico.sql` + `V3`–`V5`.
 - Busca de clientes por telefone/secundário.
-- Paginação em agenda e financeiro.
-- Causa do conflito exposta nos erros de integridade.
+- Paginação (`Page`) em agenda (`/agendamentos`) e financeiro (`/pagamentos`, `/despesas`), além de `/clientes`, `/veiculos`, `/ordens-servico` e `/auditoria`.
+- Causa do conflito exposta nos erros de integridade (`GlobalExceptionHandler`).
 
 O módulo de notificações permanece disponível no back-end, mas o sino está oculto no front por enquanto.
 

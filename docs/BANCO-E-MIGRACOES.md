@@ -29,9 +29,13 @@ O schema é versionado com **Flyway** e validado pelo Hibernate no start (`ddl-a
 
 | Versão | Arquivo | Papel |
 | --- | --- | --- |
-| V1 | `V1__baseline.sql` | Schema completo consolidado (estado atual de produção) |
+| V1 | `V1__baseline.sql` | Schema completo consolidado (34 tabelas, 6 enums, 9 funções, 1 view, triggers e RLS) |
+| V2 | `V2__seed_status_ordens_servico.sql` | Seed idempotente dos 11 status de Ordem de Serviço (`status_ordens_servico`) |
+| V3 | `V3__perfil_vendedor.sql` | Atualiza `usuarios_perfil_chk` para aceitar `'ADMIN'`, `'FUNCIONARIO'` e `'VENDEDOR'` |
+| V4 | `V4__numero_por_oficina_clientes_veiculos.sql` | Adiciona `numero` sequencial por oficina em `clientes` e `veiculos`, com backfill e índices únicos `ux_clientes_oficina_numero` / `ux_veiculos_oficina_numero` |
+| V5 | `V5__os_vistoria_checklist.sql` | Adiciona coluna `checklist jsonb NOT NULL DEFAULT '{}'::jsonb` em `os_vistorias` |
 
-As próximas versões (V2, V3...) devem ser **idempotentes** e **aditivas**, usando `if not exists`, `do $$ ... $$` e `on conflict` quando aplicável.
+As próximas versões (`V6`, `V7`...) devem ser **idempotentes** e **aditivas**, usando `if not exists`, `do $$ ... $$` e `on conflict` quando aplicável.
 
 ---
 

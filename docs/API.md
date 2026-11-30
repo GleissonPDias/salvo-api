@@ -40,32 +40,31 @@ Os exemplos usam JSON. Datas e horários com fuso usam ISO-8601 (`2026-11-10T14:
 
 ### Paginação (Spring `Page`)
 
-`GET /clientes`, `GET /veiculos` e `GET /ordens-servico` aceitam:
+`GET /clientes`, `GET /veiculos`, `GET /ordens-servico`, `GET /pagamentos`, `GET /despesas`, `GET /agendamentos` e `GET /auditoria` aceitam:
 
 | Parâmetro | Padrão | Descrição |
 | --- | --- | --- |
 | `page` | `0` | Página (base zero) |
-| `size` | `20` | Itens por página |
+| `size` | `20` (ou `50` em `/auditoria`) | Itens por página |
 | `sort` | depende do endpoint | Ex.: `numero,desc` |
 
-Resposta:
+Resposta (`PagedModel` via `VIA_DTO`):
 
 ```json
 {
   "content": [],
-  "totalElements": 0,
-  "totalPages": 0,
-  "number": 0,
-  "size": 20,
-  "first": true,
-  "last": true,
-  "empty": true
+  "page": {
+    "size": 20,
+    "number": 0,
+    "totalElements": 0,
+    "totalPages": 0
+  }
 }
 ```
 
 ### Arrays simples
 
-`/servicos`, `/pecas`, `/mecanicos`, `/fornecedores`, `/pedidos-compra`, `/pagamentos`, `/despesas`, `/agendamentos` e `/notificacoes` devolvem arrays JSON, não `Page`.
+`/boxes`, `/servicos`, `/pecas`, `/mecanicos`, `/fornecedores`, `/pedidos-compra`, `/orcamentos`, `/usuarios` e `/notificacoes` devolvem arrays JSON, não `Page`.
 
 ### Exclusão lógica
 
@@ -144,7 +143,7 @@ Resposta: mesma estrutura do login quando o Supabase devolve sessão; caso a con
 }
 ```
 
-`perfil` é `ADMIN` ou `FUNCIONARIO`. `executaOs` indica se o usuário aparece como mecânico responsável na OS, independentemente do `cargo` exibido.
+`perfil` é `ADMIN`, `FUNCIONARIO` ou `VENDEDOR`. `executaOs` indica se o usuário aparece como mecânico responsável na OS, independentemente do `cargo` exibido.
 
 ### Troca de usuário (Fase B)
 
@@ -166,7 +165,7 @@ O cadastro de funcionários é feito pelo **administrador** da oficina, já aute
 
 | Método | Caminho | Autorização | Descrição |
 | --- | --- | --- | --- |
-| `GET` | `/usuarios?busca=&ativo=&executaOs=` | ADMIN | Lista a equipe da oficina |
+| `GET` | `/usuarios?busca=&ativo=&executaOs=` | `ORCAMENTOS` | Lista a equipe (não-admins recebem payload sem e-mail, telefone, comissão e permissões) |
 | `GET` | `/usuarios/{id}` | ADMIN ou o próprio | Detalhe do usuário |
 | `POST` | `/usuarios` | ADMIN | Cria funcionário no Supabase Auth + `usuarios` |
 | `PUT` | `/usuarios/{id}` | ADMIN | Edita dados operacionais |
@@ -401,6 +400,7 @@ No `PUT`, `nome` é obrigatório. Nos demais campos, `null` (ou campo omitido) m
 ```json
 {
   "id": 1,
+  "numero": 1,
   "nome": "Robertinho Alves",
   "cpfCnpj": "12345678901",
   "email": "robertinho@email.com",
@@ -411,11 +411,12 @@ No `PUT`, `nome` é obrigatório. Nos demais campos, `null` (ou campo omitido) m
   "aceitaComunicacoes": true,
   "observacoes": "Cliente preferencial",
   "ativo": true,
-  "criadoEm": "2026-11-01T10:00:00Z"
+  "criadoEm": "2026-11-01T10:00:00Z",
+  "ordensConcluidas": 3
 }
 ```
 
-No `PUT`, apenas `nome`, `email`, `telefone`, `telefoneSecundario`, `classificacao`, `whatsapp`, `aceitaComunicacoes` e `observacoes` são aceitos. CPF/CNPJ não é alterável.
+`numero` é atribuído sequencialmente por oficina. No `PUT`, apenas `nome`, `email`, `telefone`, `telefoneSecundario`, `classificacao`, `whatsapp`, `aceitaComunicacoes` e `observacoes` são aceitos. CPF/CNPJ não é alterável.
 
 ---
 
@@ -923,17 +924,15 @@ Resposta:
       "observacao": "Risco leve do lado esquerdo"
     }
   ],
-  "fotos": [
-    {
-      "url": "https://storage.exemplo.com/os/1/foto1.jpg",
-      "storagePath": "os/1/foto1.jpg",
-      "legenda": "Frente"
-    }
-  ]
+  "checklist": {
+    "pneus": "ok",
+    "lataria": "avaria",
+    "luzes": "ok"
+  }
 }
 ```
 
-Regras: uma vistoria por OS; área + tipo de dano não podem repetir na mesma vistoria; `url` da foto é obrigatória.
+Regras: uma vistoria por OS; área + tipo de dano não podem repetir na mesma vistoria; `checklist` é um mapa livre chave → valor (`jsonb` na tabela `os_vistorias`).
 
 ---
 
@@ -1110,7 +1109,7 @@ Inclui `criadoPor`, `criadoPorNome`, `ordemServicoId`, `status`, `validade`, `em
 
 | Método | Caminho | Descrição |
 | --- | --- | --- |
-| `GET` | `/pagamentos?status=` | Lista |
+| `GET` | `/pagamentos?status=&page=&size=` | Lista paginada (padrão `size=20`) |
 | `GET` | `/pagamentos/{id}` | Detalhe |
 | `POST` | `/pagamentos` | Cria |
 | `PUT` | `/pagamentos/{id}` | Atualiza |
@@ -1139,7 +1138,7 @@ Inclui `criadoPor`, `criadoPorNome`, `ordemServicoId`, `status`, `validade`, `em
 
 | Método | Caminho | Descrição |
 | --- | --- | --- |
-| `GET` | `/despesas?status=` | Lista |
+| `GET` | `/despesas?status=&page=&size=` | Lista paginada (padrão `size=20`) |
 | `GET` | `/despesas/{id}` | Detalhe |
 | `POST` | `/despesas` | Cria |
 | `PUT` | `/despesas/{id}` | Atualiza |
@@ -1179,7 +1178,7 @@ O status é normalizado para maiúsculas e validado contra a lista do recurso.
 
 | Método | Caminho | Descrição |
 | --- | --- | --- |
-| `GET` | `/agendamentos?status=&inicio=&fim=` | Lista; filtro opcional por período |
+| `GET` | `/agendamentos?status=&inicio=&fim=&page=&size=` | Lista paginada (padrão `size=20`); filtro opcional por período |
 | `GET` | `/agendamentos/{id}` | Detalhe |
 | `POST` | `/agendamentos` | Cria |
 | `PUT` | `/agendamentos/{id}` | Atualiza |

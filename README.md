@@ -18,9 +18,7 @@ O front-end React está em um repositório separado (`pi05`) e consome esta API 
 - [Autenticação](#autenticação)
 - [Multi-oficina (tenancy)](#multi-oficina-tenancy)
 - [Grupos de endpoints](#grupos-de-endpoints)
-- [Funcionalidades da V4](#funcionalidades-da-v4)
-- [Funcionalidades da V5](#funcionalidades-da-v5)
-- [Funcionalidades da V6](#funcionalidades-da-v6)
+- [Funcionalidades principais](#funcionalidades-principais)
 - [Boxes e dados da oficina](#boxes-e-dados-da-oficina)
 - [Banco de dados e Flyway](#banco-de-dados-e-flyway)
 - [Deploy no Render](#deploy-no-render)
@@ -216,7 +214,7 @@ Authorization: Bearer <token>
 
 Retorna `id`, `oficinaId`, `oficinaNome`, `nome`, `email`, `cargo`, `perfil`, `ativo`, `executaOs`, `telefone`, `especialidades`, `lider`, `comissaoPercentual`, `corAgenda`, `fotoUrl`, `deveTrocarSenha`, `dono` e `permissoes`.
 
-`perfil` é `ADMIN` ou `FUNCIONARIO`. `executaOs` indica se o usuário pode ser escolhido como mecânico responsável na OS. `dono` identifica o usuário que faz login direto no app; `permissoes` lista os módulos liberados (administradores recebem todos).
+`perfil` é `ADMIN`, `FUNCIONARIO` ou `VENDEDOR`. `executaOs` indica se o usuário pode ser escolhido como mecânico responsável na OS. `dono` identifica o usuário que faz login direto no app; `permissoes` lista os módulos liberados (administradores recebem todos).
 
 ### Rotas públicas
 
@@ -235,9 +233,9 @@ Todas as demais exigem JWT válido.
 - O JWT contém o `sub` do Supabase (`auth.uid`).
 - `OficinaContexto` resolve o usuário local pelo `auth_user_id` e obtém `oficina_id`.
 - Serviços e repositórios sempre filtram por `oficina_id`.
-- O banco tem RLS habilitado em `public`; a policy permissiva é criada apenas para o papel da API (`current_user`). `anon` e `authenticated` não recebem grants — o front nunca fala direto com o banco.
+- O banco tem RLS habilitado em `public`; a policy permissiva (`api_role_full_access`) é criada para o papel da API (`postgres`). `anon` e `authenticated` não recebem grants — o front nunca fala direto com o banco.
 - Se um JWT válido não tiver usuário local correspondente **ou** o usuário estiver inativo, a API responde `403 ACESSO_NEGADO`.
-- O perfil (`ADMIN`/`FUNCIONARIO`) e as permissões por módulo são lidos do banco, não do JWT, e aplicados com `@PreAuthorize`. Administradores têm acesso total; funcionários acessam apenas os módulos marcados. Equipe, Configurações e Auditoria são exclusivos do `ADMIN`.
+- O perfil (`ADMIN`/`FUNCIONARIO`/`VENDEDOR`) e as permissões por módulo são lidos do banco, não do JWT, e aplicados com `@PreAuthorize` via `@permissoes` (`PermissaoService`). Administradores têm acesso total; funcionários e vendedores acessam apenas os módulos marcados. Equipe (escrita), Configurações (`PUT /oficina`) e Auditoria são exclusivos do `ADMIN`.
 
 ---
 
@@ -247,95 +245,61 @@ Referência completa, com corpos de requisição e resposta em [docs/API.md](doc
 
 | Grupo | Base | Resumo |
 | --- | --- | --- |
-| Auth | `/auth` | Login, cadastro de oficina e usuário logado |
-| Clientes | `/clientes` | CRUD com paginação e busca; exclusão lógica |
-| Veículos | `/veiculos`, `/clientes/{id}/veiculos` | CRUD por oficina; inativação lógica (`DELETE`); `GET /veiculos?incluirInativos=true` lista os inativos; `PUT` com `ativo=true` reativa |
-| Ordens de Serviço | `/ordens-servico` | Lista paginada, detalhe por número, status, itens, histórico |
+| Auth | `/auth` | Login, cadastro de oficina, usuário logado (`/me`), troca de usuário e senhas |
+| Oficina | `/oficina` | Dados cadastrais e parâmetros da oficina (`PUT` restrito a `ADMIN`) |
+| Boxes | `/boxes` | CRUD de boxes de atendimento (`POST`/`PUT`/`DELETE` restritos a `ADMIN`) |
+| Clientes | `/clientes` | CRUD paginado com busca e `numero` sequencial por oficina; exclusão lógica |
+| Veículos | `/veiculos`, `/clientes/{id}/veiculos` | CRUD paginado por oficina com `numero` sequencial; inativação lógica (`DELETE`) e reativação |
+| Ordens de Serviço | `/ordens-servico` | Lista paginada, detalhe por número, status, serviços, peças e histórico |
+| Vistoria | `/ordens-servico/{numero}/vistoria` | Vistoria de entrada com danos e `checklist` JSONB |
+| Orçamentos | `/orcamentos` | CRUD de orçamentos, itens avulsos/catálogo, fluxo de status e conversão em OS |
 | Catálogo | `/servicos`, `/pecas`, `/mecanicos` | Serviços, peças, peças sugeridas e equipe técnica |
-| Equipe | `/usuarios` | Cadastro e gestão de funcionários (somente `ADMIN`)
-| Auditoria | `/auditoria` | Relatório de ações com usuário, data/hora e módulo (somente `ADMIN`)
-| Estoque | `/pecas/{id}/movimentacoes`, `/estoque/movimentacoes` | Entradas, saídas, ajustes e histórico |
-| Vistoria | `/ordens-servico/{numero}/vistoria` | Vistoria de entrada com danos e fotos |
-| Fornecedores | `/fornecedores` | CRUD de fornecedores |
-| Pedidos de compra | `/pedidos-compra` | Criação, recebimento e entrada no estoque |
-| Financeiro | `/pagamentos`, `/despesas` | Contas a receber e a pagar |
-| Agenda | `/agendamentos` | Agendamentos por período, mecânico e box |
+| Estoque | `/pecas/{id}/movimentacoes`, `/estoque/movimentacoes` | Entradas, saídas, devoluções, ajustes e histórico com custo médio |
+| Fornecedores | `/fornecedores` | CRUD de fornecedores com exclusão lógica |
+| Pedidos de compra | `/pedidos-compra` | Criação com numeração por oficina, recebimento e entrada automática no estoque |
+| Financeiro | `/pagamentos`, `/despesas` | Contas a receber e a pagar (listagem paginada e status) |
+| Agenda | `/agendamentos` | Agendamentos paginados por período, status, mecânico e box |
+| Equipe | `/usuarios` | Cadastro e gestão de funcionários via Supabase Admin (escrita somente `ADMIN`) |
+| Auditoria | `/auditoria` | Relatório paginado de ações com usuário, data/hora, módulo e resumo (somente `ADMIN`) |
 | Notificações | `/notificacoes` | Listagem, contador de não lidas e marcação |
 
 ---
 
-## Funcionalidades da V4
+## Funcionalidades principais
 
-A migração `V4__saas_multi_oficina_features.sql` e o código correspondente entregam:
+### Multi-oficina e numeração sequencial
 
-### Multi-oficina
+- Todas as entidades principais vinculam-se a `oficinas` (`oficina_id`).
+- Unicidade de placa, chassi, CPF/CNPJ, código de serviço/peça, nome de box e fornecedor é garantida **por oficina**.
+- Numeração sequencial automática por oficina para `ordens_servico`, `orcamentos` e `pedidos_compra` via tabela `oficina_sequencias` e funções PostgreSQL atômicas (números imutáveis por trigger).
+- `clientes` e `veiculos` possuem coluna `numero` sequencial por oficina (adicionada na `V4`).
 
-- `veiculos.oficina_id` com backfill a partir do cliente.
-- Unicidade de placa/chassi **por oficina** (não mais global).
-- Trigger que mantém `oficina_id` coerente em inserts/updates.
-- Diversas tabelas novas com `oficina_id` e `on delete cascade`.
+### Ordens de serviço, orçamentos e vistoria
 
-### Ordens de serviço
+- Status de OS (`V2`): `ABERTA`, `EM_ORCAMENTO`, `EM_DIAGNOSTICO`, `AGUARDANDO_APROVACAO`, `AGUARDANDO_PECA`, `EM_EXECUCAO`, `EM_TESTE`, `PRONTA`, `ENTREGUE` e `CANCELADA` (`CONCLUIDA` mantida inativa como legado).
+- Cabeçalho completo da OS com prioridade (enum nativo `prioridade_os`), previsão de entrega, nível de combustível, km entrada/saída, desconto (valor/percentual), forma de pagamento, garantia, aprovação e cancelamento, além de trilha em `os_historico` e autoria (`criadoPorId`, `criadoPorNome`).
+- Vistoria de entrada (`GET/PUT /ordens-servico/{numero}/vistoria`) com registro de danos (`os_vistoria_danos`) e `checklist` JSONB (`V5`).
+- Orçamentos (`/orcamentos`) com itens de catálogo ou avulsos, fluxo de status (`RASCUNHO`, `ENVIADO`, `APROVADO`, `REJEITADO`, `CONVERTIDO`, `CANCELADO`) e conversão em OS (`POST /orcamentos/{id}/converter`).
 
-- Status `PRONTA` e `ENTREGUE` separados; `CONCLUIDA` fica inativa como legado.
-- Campos de cabeçalho: tipo, canal, título, relato, observações, previsão, combustível, km de saída, desconto (valor/percentual), pagamento, garantia, aprovação e cancelamento.
-- `PUT /ordens-servico/{numero}` para editar o cabeçalho.
-- `PUT /ordens-servico/{numero}/servicos/{id}` e `PUT .../pecas/{id}` para editar itens.
-- Histórico de status e eventos.
-- Vistoria de entrada (`os_vistorias`, `os_vistoria_danos`, `os_vistoria_fotos`).
+### Catálogo, estoque e compras
 
-### Catálogo e estoque
+- CRUD de serviços e peças com geração automática de código (`SV-001`, `PC-001`) e peças sugeridas por serviço (`servico_pecas_sugeridas`).
+- Movimentações de estoque (`entrada`, `devolucao`, `saida`, `ajuste`) com trigger `BEFORE INSERT` (`fn_aplica_movimentacao_estoque`) usando `SELECT ... FOR UPDATE`, bloqueio de saldo negativo e atualização de custo médio ponderado em entradas com custo.
+- Pedidos de compra (`/pedidos-compra`) com numeração por oficina; ao alterar para `RECEBIDO`, dá entrada automática das quantidades pendentes no estoque.
 
-- CRUD de serviços e peças com código automático (`SV-001`, `PC-001`).
-- Peças sugeridas por serviço (`servico_pecas_sugeridas`).
-- Movimentações de estoque com trigger `BEFORE INSERT`:
-  - soma o saldo, trava a peça com `SELECT ... FOR UPDATE`;
-  - rejeita saldo negativo;
-  - valida que a peça pertence à mesma oficina.
-- Custo médio ponderado atualizado em entradas com custo.
-- Pedidos de compra com numeração sequencial por oficina; ao receber, dá entrada das quantidades pendentes.
+### Equipe, permissões e auditoria
+
+- Perfis `ADMIN`, `FUNCIONARIO` e `VENDEDOR` (`V3`).
+- `usuarios.dono` identifica o único usuário com login direto via `/auth/login`; funcionários entram via troca de usuário (`/auth/trocar-usuario`) com senha temporária e troca obrigatória (`deve_trocar_senha`).
+- `usuario_permissoes`: módulos `CLIENTES`, `VEICULOS`, `OS`, `ORCAMENTOS`, `ESTOQUE`, `AGENDA` e `FINANCEIRO` aplicados com `@PreAuthorize` via `@permissoes`.
+- `auditoria`: `AuditoriaInterceptor` + `AuditoriaResponseCacheFilter` registram toda escrita `2xx` com usuário, módulo, entidade, ID e resumo extraído da resposta; consulta paginada em `GET /auditoria` (somente `ADMIN`).
+- `GET /usuarios` exige permissão `ORCAMENTOS` e oculta dados sensíveis (`email`, `telefone`, `comissaoPercentual`, `permissoes`) para não-administradores; escrita em `/usuarios` é exclusiva de `ADMIN`.
 
 ### Financeiro, agenda e notificações
 
-- `pagamentos` (contas a receber) e `despesas` (contas a pagar) com status validados.
-- `agendamentos` com validação de período (`fim > inicio`) e status.
+- `pagamentos` (contas a receber) e `despesas` (contas a pagar) com listagem paginada e status validados.
+- `agendamentos` paginados com filtro por status/período e validação `fim > inicio`.
 - `notificacoes` por oficina/usuário, com contador de não lidas.
-
----
-
-## Funcionalidades da V5
-
-A migração `V5__cadastro_equipe_e_permissoes.sql` adiciona o cadastro de funcionários pelo administrador:
-
-- `usuarios.perfil`: `ADMIN` ou `FUNCIONARIO`;
-- `usuarios.executa_os`: define quem aparece como mecânico responsável na OS;
-- `usuarios.deve_trocar_senha`: prepara o fluxo de senha temporária;
-- backfill preserva como `ADMIN` quem já tinha cargo `ADMIN`, `DONO` ou `PROPRIETARIO`;
-- `GET/POST /usuarios`, `GET/PUT /usuarios/{id}`, `PATCH /usuarios/{id}/status` e `POST /usuarios/{id}/reset-senha`;
-- funcionário criado sempre nasce `FUNCIONARIO` e é criado no Supabase Auth via Admin API;
-- `GET /mecanicos` devolve apenas ativos com `executa_os = true`, em payload enxuto;
-- `Financeiro`, `Equipe` e `Configurações` são admin-only no back-end (`@PreAuthorize`);
-- usuário inativo recebe `403` em qualquer rota autenticada;
-- sem `SUPABASE_SERVICE_ROLE_KEY`, cadastro/reset de funcionário retorna `503`.
-
-O plano completo está em [docs/PLANO-EQUIPE.md](docs/PLANO-EQUIPE.md).
-
----
-
-## Funcionalidades da V6
-
-A migração `V6__permissoes_por_modulo_e_auditoria.sql` adiciona permissões por módulo e auditoria:
-
-- `usuario_permissoes`: módulos `CLIENTES`, `VEICULOS`, `OS`, `ORCAMENTOS`, `ESTOQUE`, `AGENDA` e `FINANCEIRO` por funcionário;
-- `usuarios.dono`: único usuário que faz login direto no app; o administrador mais antigo de cada oficina é marcado no backfill;
-- `POST/PUT /usuarios` aceitam `perfil` e `permissoes`; administradores têm acesso total;
-- `@PreAuthorize` por módulo em clientes, veículos, catálogo/estoque, OS, vistoria, agenda, financeiro, fornecedores e pedidos de compra;
-- o dono não pode ser rebaixado nem desativado, e só ele gerencia a própria conta;
-- `auditoria` registra toda escrita concluída com sucesso, com usuário, data/hora, ação, módulo, entidade e caminho;
-- `GET /auditoria` com filtros por usuário, módulo e período (somente `ADMIN`);
-- `GET /ordens-servico/{numero}` devolve `criadoPorId` e `criadoPorNome`.
-
-Testes: `PermissaoServiceTest`, `AuditoriaInterceptorTest` e regras do dono em `UsuarioServiceTest`. A validação funcional local confirmou `403` para funcionário sem o módulo e registro de auditoria nas escritas.
 
 ---
 
@@ -353,14 +317,16 @@ As migrações ficam em `src/main/resources/db/migration`:
 
 | Versão | Arquivo | Conteúdo |
 | --- | --- | --- |
-| V1 | `V1__baseline.sql` | Schema consolidado (estado atual de produção): tabelas, enums, funções, triggers, views, RLS e políticas. Substitui as antigas V1 a V9 |
-| V2 | `V2__seed_status_ordens_servico.sql` | Seed dos status de OS |
-| V3 | `V3__perfil_vendedor.sql` | Adiciona o perfil VENDEDOR |
+| V1 | `V1__baseline.sql` | Schema consolidado (34 tabelas, 6 enums, 9 funções, 1 view, triggers, RLS e políticas) |
+| V2 | `V2__seed_status_ordens_servico.sql` | Seed idempotente dos 11 status de Ordem de Serviço |
+| V3 | `V3__perfil_vendedor.sql` | Atualiza `usuarios_perfil_chk` para aceitar `ADMIN`, `FUNCIONARIO` e `VENDEDOR` |
+| V4 | `V4__numero_por_oficina_clientes_veiculos.sql` | Adiciona `numero` sequencial por oficina em `clientes` e `veiculos` com backfill e índices únicos |
+| V5 | `V5__os_vistoria_checklist.sql` | Adiciona coluna `checklist` (`jsonb`) em `os_vistorias` |
 
 Regras importantes:
 
-- **Nunca edite a V1 depois de aplicada em produção.** Toda mudança nova entra em uma nova versão (V2, V3...).
-- A V4, a V5 e a V6 são **idempotentes** e **aditivas**.
+- **Nunca edite uma migração já aplicada em produção.** Toda mudança nova entra em uma nova versão (`V6`, `V7`...).
+- Novas migrações devem ser **idempotentes** e **aditivas**.
 - Detalhes de triggers, RLS e validação local estão em [docs/BANCO-E-MIGRACOES.md](docs/BANCO-E-MIGRACOES.md).
 - As migrações anteriores à consolidação estão no histórico do git (commit `1ab2bdf` e anteriores).
 
@@ -368,47 +334,47 @@ Regras importantes:
 
 ## Deploy no Render
 
-A ordem importa: **o back-end com a V5 deve ser publicado antes do front-end novo**.
-
 1. Configure as variáveis de ambiente no Render (`SPRING_DATASOURCE_*`, `SUPABASE_*` e `SUPABASE_SERVICE_ROLE_KEY`).
 2. Faça o deploy da `main`.
-3. No start, o Flyway aplica as migrações pendentes.
+3. No start, o Flyway aplica as migrações pendentes (`V1`–`V5`).
 4. Confirme nos logs:
-   - `Successfully applied ... migration` para a V4;
+   - `Successfully applied ... migration`;
    - `Started SalvoApiApplication`;
    - nenhuma falha de `ddl-auto=validate`.
-5. Verifique `GET /actuator/health` e o Swagger.
+5. Verifique `GET /actuator/health` e o Swagger (`/swagger-ui/index.html`).
 
-O `Dockerfile` usa build em duas etapas (Maven + JRE 21) e expõe a porta `8080`.
+O `Dockerfile` usa build em duas etapas (Maven 3.9 + Eclipse Temurin JRE 21) e expõe a porta `8080`.
 
 ---
 
 ## Estrutura do projeto
 
-```
+```text
 salvo-api/
 ├── Dockerfile
 ├── pom.xml
 ├── mvnw / mvnw.cmd
 ├── docs/
+│   ├── ALTERACOES.md
 │   ├── API.md
 │   ├── BANCO-E-MIGRACOES.md
-│   └── ALTERACOES.md
+│   └── PLANO-EQUIPE.md
 └── src/
     ├── main/
     │   ├── java/com/salvo/salvo_api/
-    │   │   ├── configs/        # Segurança, CORS, OpenAPI, contexto da oficina
-    │   │   ├── controllers/    # Endpoints REST
-    │   │   ├── dtos/           # Contratos de entrada/saída
-    │   │   ├── entities/       # Entidades JPA
-    │   │   ├── exceptions/     # Exceções e handler global
-    │   │   ├── repositories/   # Repositórios Spring Data
-    │   │   ├── services/       # Regras de negócio
+    │   │   ├── configs/        # Segurança JWT, CORS, OpenAPI, OficinaContexto, Auditoria
+    │   │   ├── controllers/    # 16 controllers REST
+    │   │   ├── domain/         # Enums de domínio (PerfilUsuario, ModuloPermissao, etc.)
+    │   │   ├── dtos/           # Records de entrada/saída com Bean Validation
+    │   │   ├── entities/       # 27 classes JPA
+    │   │   ├── exceptions/     # Exceções de domínio e GlobalExceptionHandler
+    │   │   ├── repositories/   # 20 repositórios Spring Data JPA
+    │   │   ├── services/       # 19 services com regras de negócio
     │   │   └── SalvoApiApplication.java
     │   └── resources/
     │       ├── application.properties
-    │       └── db/migration/   # V1 (baseline consolidada)
-    └── test/
+    │       └── db/migration/   # V1 a V5 (Flyway)
+    └── test/                   # Testes de contexto e unitários (Mockito + AssertJ)
 ```
 
 ---
@@ -428,13 +394,14 @@ Formato único de erro (`ErroDTO`):
 
 | HTTP | Código | Quando |
 | --- | --- | --- |
-| 400 | — | Erro de sintaxe/parâmetro |
+| 400 | `VALIDACAO` | Erro de sintaxe ou parâmetro obrigatório ausente |
 | 401 | — | Token ausente, inválido ou expirado |
 | 403 | `ACESSO_NEGADO` | Usuário sem oficina/registro local, inativo ou sem permissão |
-| 404 | `NAO_ENCONTRADO` | Recurso inexistente na oficina |
+| 404 | `NAO_ENCONTRADO` | Recurso inexistente na oficina ou rota inválida |
+| 405 | `METODO_NAO_PERMITIDO` | Método HTTP não suportado na rota |
 | 409 | `CONFLITO` | Unicidade (CPF, placa, código, e-mail...) |
 | 422 | `VALIDACAO` | Campos inválidos (com `detalhes`) |
-| 422 | `REGRA_DE_NEGOCIO` | Regra de negócio violada |
+| 422 | `REGRA_DE_NEGOCIO` | Regra de negócio ou integridade referencial violada |
 | 503 | `SERVICO_INDISPONIVEL` | Dependência externa não configurada (ex.: `SUPABASE_SERVICE_ROLE_KEY`) |
 | 500 | `ERRO_INTERNO` | Falha inesperada |
 
