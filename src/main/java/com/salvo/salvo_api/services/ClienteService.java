@@ -8,7 +8,6 @@ import com.salvo.salvo_api.entities.Cliente;
 import com.salvo.salvo_api.entities.Oficina;
 import com.salvo.salvo_api.exceptions.RecursoNaoEncontradoException;
 import com.salvo.salvo_api.repositories.ClienteRepository;
-import com.salvo.salvo_api.repositories.OrdemServicoRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class ClienteService {
 
     private final ClienteRepository clienteRepository;
-    private final OrdemServicoRepository ordemServicoRepository;
     private final OficinaContexto oficinaContexto;
 
     @PersistenceContext
@@ -32,16 +30,16 @@ public class ClienteService {
     public Page<ClienteDTO> listar(String q, Pageable pageable) {
         Long oficinaId = oficinaContexto.getOficinaId();
         if (q != null && !q.isBlank()) {
-            return clienteRepository.buscar(oficinaId, q.trim(), pageable).map(c -> ClienteDTO.from(c, ordemServicoRepository.countConcluidasByClienteId(c.getId())));
+            return clienteRepository.buscar(oficinaId, q.trim(), pageable).map(ClienteDTO::from);
         }
-        return clienteRepository.findByOficinaIdAndAtivoTrue(oficinaId, pageable).map(c -> ClienteDTO.from(c, ordemServicoRepository.countConcluidasByClienteId(c.getId())));
+        return clienteRepository.findByOficinaIdAndAtivoTrue(oficinaId, pageable).map(ClienteDTO::from);
     }
 
     @Transactional(readOnly = true)
     public ClienteDTO buscarPorId(Long id) {
         Long oficinaId = oficinaContexto.getOficinaId();
-        return clienteRepository.findByOficinaIdAndIdAndAtivoTrue(oficinaId, id)
-            .map(c -> ClienteDTO.from(c, ordemServicoRepository.countConcluidasByClienteId(c.getId())))
+        return clienteRepository.findByOficinaIdAndId(oficinaId, id)
+            .map(ClienteDTO::from)
             .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente não encontrado: " + id));
     }
 
@@ -51,19 +49,14 @@ public class ClienteService {
 
         Cliente cliente = new Cliente();
         cliente.setOficina(em.getReference(Oficina.class, oficinaId));
-        cliente.setNumero(clienteRepository.maxNumero(oficinaId) + 1);
         cliente.setNome(dto.nome());
         cliente.setCpfCnpj(dto.cpfCnpj());
         cliente.setEmail(dto.email());
         cliente.setTelefone(dto.telefone());
         cliente.setTelefoneSecundario(dto.telefoneSecundario());
         cliente.setClassificacao(dto.classificacao());
-        cliente.setWhatsapp(Boolean.TRUE.equals(dto.whatsapp()));
-        cliente.setAceitaComunicacoes(Boolean.TRUE.equals(dto.aceitaComunicacoes()));
-        cliente.setObservacoes(dto.observacoes());
 
-        Cliente salvo = clienteRepository.save(cliente);
-        return ClienteDTO.from(salvo, 0L);
+        return ClienteDTO.from(clienteRepository.save(cliente));
     }
 
     @Transactional
@@ -77,13 +70,8 @@ public class ClienteService {
         if (dto.telefone() != null) cliente.setTelefone(dto.telefone());
         if (dto.telefoneSecundario() != null) cliente.setTelefoneSecundario(dto.telefoneSecundario());
         if (dto.classificacao() != null) cliente.setClassificacao(dto.classificacao());
-        if (dto.whatsapp() != null) cliente.setWhatsapp(dto.whatsapp());
-        if (dto.aceitaComunicacoes() != null) cliente.setAceitaComunicacoes(dto.aceitaComunicacoes());
-        if (dto.observacoes() != null) cliente.setObservacoes(dto.observacoes());
-        if (dto.ativo() != null) cliente.setAtivo(dto.ativo());
 
-        Cliente salvo = clienteRepository.save(cliente);
-        return ClienteDTO.from(salvo, ordemServicoRepository.countConcluidasByClienteId(salvo.getId()));
+        return ClienteDTO.from(clienteRepository.save(cliente));
     }
 
     @Transactional

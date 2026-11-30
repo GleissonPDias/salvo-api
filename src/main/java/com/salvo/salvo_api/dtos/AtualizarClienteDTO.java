@@ -5,9 +5,5 @@ public record AtualizarClienteDTO (
       String email,
       String telefone,
       String telefoneSecundario,
-      String classificacao,
-      Boolean whatsapp,
-      Boolean aceitaComunicacoes,
-      String observacoes,
-      Boolean ativo
+      String classificacao
 ){}

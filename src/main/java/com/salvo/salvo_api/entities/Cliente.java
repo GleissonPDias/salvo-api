@@ -20,9 +20,6 @@ public class Cliente {
     private Oficina oficina;
 
     @Column(nullable = false)
-    private Integer numero = 0;
-
-    @Column(nullable = false)
     private String nome;
 
     @Column(name = "cpf_cnpj", nullable = false)
@@ -37,15 +34,6 @@ public class Cliente {
     private String telefoneSecundario;
 
     private String classificacao;
-
-    @Column(nullable = false)
-    private Boolean whatsapp = false;
-
-    @Column(name = "aceita_comunicacoes", nullable = false)
-    private Boolean aceitaComunicacoes = false;
-
-    @Column(columnDefinition = "text")
-    private String observacoes;
 
     @Column(nullable = false)
     private Boolean ativo = true;
